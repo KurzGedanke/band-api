@@ -60,6 +60,9 @@ class Band
     #[ORM\OneToMany(targetEntity: TimeSlot::class, mappedBy: 'band')]
     private Collection $timeSlots;
 
+    #[ORM\OneToMany(targetEntity: AutographSession::class, mappedBy: 'band')]
+    private Collection $autographSessions;
+
     #[ORM\Column(length: 255)]
     private ?string $slug = null;
 
@@ -67,6 +70,7 @@ class Band
     {
         $this->festivals = new ArrayCollection();
         $this->timeSlots = new ArrayCollection();
+        $this->autographSessions = new ArrayCollection();
     }
 
     public function getId(): ?int
@@ -250,6 +254,36 @@ class Band
             // set the owning side to null (unless already changed)
             if ($timeSlot->getBand() === $this) {
                 $timeSlot->setBand(null);
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, AutographSession>
+     */
+    public function getAutographSessions(): Collection
+    {
+        return $this->autographSessions;
+    }
+
+    public function addAutographSession(AutographSession $autographSession): static
+    {
+        if (!$this->autographSessions->contains($autographSession)) {
+            $this->autographSessions->add($autographSession);
+            $autographSession->setBand($this);
+        }
+
+        return $this;
+    }
+
+    public function removeAutographSession(AutographSession $autographSession): static
+    {
+        if ($this->autographSessions->removeElement($autographSession)) {
+            // set the owning side to null (unless already changed)
+            if ($autographSession->getBand() === $this) {
+                $autographSession->setBand(null);
             }
         }
 
