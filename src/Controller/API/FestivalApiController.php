@@ -6,6 +6,8 @@ use App\Repository\FestivalRepository;
 use App\Repository\StageRepository;
 use App\Repository\TimeSlotRepository;
 use App\Repository\BandRepository;
+use App\Repository\SigningPointRepository;
+use App\Repository\AutographSessionRepository;
 use App\Services\SerializerService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -63,6 +65,20 @@ class FestivalApiController extends AbstractController
           $bandArray['startTime'] = $bandTimeSlot->getStartTime();
           $bandArray['endTime'] = $bandTimeSlot->getEndTime();
           $bandArray['stage'] = $bandTimeSlot->getStage()->getName();
+        }
+
+        $bandArray['autographs'] = [];
+        foreach ($festivalBand->getAutographSessions() as $session) {
+            if ($session->getFestival()?->getSlug() !== $festivalSlug) {
+                continue;
+            }
+            $bandArray['autographs'][] = [
+                'startTime' => $session->getStartTime(),
+                'endTime' => $session->getEndTime(),
+                'signingPoint' => $session->getSigningPoint()?->getName(),
+                'signingPointSlug' => $session->getSigningPoint()?->getSlug(),
+                'location' => $session->getSigningPoint()?->getLocation(),
+            ];
         }
 
         return JsonResponse::fromJsonString($serializer->serializeCircularReferenceJson($bandArray));
@@ -177,6 +193,100 @@ class FestivalApiController extends AbstractController
             'band' => $timeSlot->getBand()->getName(),
             'stage' => $timeSlot->getStage()->getName(),
         ];
+
+        return JsonResponse::fromJsonString($serializer->serializeCircularReferenceJson($upNext));
+    }
+
+    #[Route('/api/festivals/{festivalSlug}/signingpoints', name: 'festival-signingpoints', priority: 1)]
+    public function listFestivalSigningPoints(FestivalRepository $festivalRepository, string $festivalSlug): JsonResponse
+    {
+        $festivalEntity = $festivalRepository->findOneBy(['slug' => $festivalSlug]);
+
+        $signingPoints = [];
+        foreach ($festivalEntity?->getSigningPoints() ?? [] as $signingPoint) {
+            $signingPoints[] = [
+                'id' => $signingPoint->getId(),
+                'name' => $signingPoint->getName(),
+                'slug' => $signingPoint->getSlug(),
+                'location' => $signingPoint->getLocation(),
+            ];
+        }
+
+        return new JsonResponse($signingPoints);
+    }
+
+    #[Route('/api/festivals/{festivalSlug}/signingpoints/{pointSlug}/autographs', name: 'festival-signingpoints-autographs')]
+    public function listFestivalSigningPointAutographs(FestivalRepository $festivalRepository, SigningPointRepository $signingPointRepository, AutographSessionRepository $autographSessionRepository, string $festivalSlug, string $pointSlug): JsonResponse
+    {
+        $serializer = new SerializerService();
+        $festival = $festivalRepository->findOneBy(['slug' => $festivalSlug]);
+
+        $signingPoint = $signingPointRepository->findBy(['slug' => $pointSlug, 'festival' => $festival]);
+        $sessions = $autographSessionRepository->findBy(['signingPoint' => $signingPoint], ['startTime' => 'ASC']);
+
+        $autographs = [];
+        foreach ($sessions as $session) {
+            $autographs[] = [
+                'startTime' => $session->getStartTime(),
+                'endTime' => $session->getEndTime(),
+                'band' => $session->getBand()->getName(),
+                'bandSlug' => $session->getBand()->getSlug(),
+                'bandId' => $session->getBand()->getId(),
+                'signingPoint' => $session->getSigningPoint()->getName(),
+                'signingPointSlug' => $session->getSigningPoint()->getSlug(),
+                'location' => $session->getSigningPoint()->getLocation(),
+            ];
+        }
+
+        return JsonResponse::fromJsonString($serializer->serializeCircularReferenceJson($autographs));
+    }
+
+    #[Route('/api/festivals/{festivalSlug}/autographs', name: 'festival-autographs', priority: 1)]
+    public function listFestivalAutographs(FestivalRepository $festivalRepository, string $festivalSlug): JsonResponse
+    {
+        $serializer = new SerializerService();
+        $festivalEntity = $festivalRepository->findOneBy(['slug' => $festivalSlug]);
+
+        $autographs = [];
+        foreach ($festivalEntity?->getSigningPoints() ?? [] as $signingPoint) {
+            foreach ($signingPoint->getAutographSessions() as $session) {
+                $autographs[] = [
+                    'startTime' => $session->getStartTime(),
+                    'endTime' => $session->getEndTime(),
+                    'band' => $session->getBand()->getName(),
+                    'bandSlug' => $session->getBand()->getSlug(),
+                    'bandId' => $session->getBand()->getId(),
+                    'signingPoint' => $signingPoint->getName(),
+                    'signingPointSlug' => $signingPoint->getSlug(),
+                    'location' => $signingPoint->getLocation(),
+                ];
+            }
+        }
+
+        usort($autographs, fn ($a, $b) => $a['startTime'] <=> $b['startTime']);
+
+        return JsonResponse::fromJsonString($serializer->serializeCircularReferenceJson($autographs));
+    }
+
+    #[Route('/api/festivals/{festivalSlug}/autographs/upnext', name: 'festival-autographs-upnext')]
+    public function listFestivalAutographsUpNext(AutographSessionRepository $autographSessionRepository, string $festivalSlug): JsonResponse
+    {
+        $serializer = new SerializerService();
+
+        date_default_timezone_set('Europe/Berlin');
+        $dateNow = date('Y-m-d H:i:00', time());
+
+        $session = $autographSessionRepository->findNextAutographSessions($dateNow);
+
+        $upNext = [];
+        if ($session !== null) {
+            $upNext[] = [
+                'startTime' => $session->getStartTime()->format('H:i:s d.m.Y '),
+                'band' => $session->getBand()->getName(),
+                'signingPoint' => $session->getSigningPoint()->getName(),
+                'location' => $session->getSigningPoint()->getLocation(),
+            ];
+        }
 
         return JsonResponse::fromJsonString($serializer->serializeCircularReferenceJson($upNext));
     }

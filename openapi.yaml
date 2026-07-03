@@ -3,7 +3,7 @@ info:
   title: Band API
   version: "1.0.0"
   description: |
-    Read-only JSON API for festival line-ups, stages, bands and time slots.
+    Read-only JSON API for festival line-ups, stages, bands, time slots and autograph hours.
 
     Notes / quirks reflected by the current implementation:
     - `{festivalSlug}` is the festival **slug** (e.g. `dong-open-air-2026`); `{stageSlug}` is the stage **slug** (e.g. `hauptbuhne`); `{bandSlug}` is the band **slug** (e.g. `subway-to-sally`). Slugs are auto-generated from the name (lower-case ASCII) and returned by the list endpoints.
@@ -119,6 +119,75 @@ paths:
                 items:
                   $ref: "#/components/schemas/UpNext"
 
+  /api/festivals/{festivalSlug}/signingpoints:
+    get:
+      operationId: listFestivalSigningPoints
+      summary: List the signing points (autograph locations) of a festival
+      parameters:
+        - $ref: "#/components/parameters/FestivalSlug"
+      responses:
+        "200":
+          description: Array of signing points
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SigningPoint"
+
+  /api/festivals/{festivalSlug}/signingpoints/{pointSlug}/autographs:
+    get:
+      operationId: listSigningPointAutographs
+      summary: List the autograph sessions at a signing point, ordered by start time
+      parameters:
+        - $ref: "#/components/parameters/FestivalSlug"
+        - $ref: "#/components/parameters/PointSlug"
+      responses:
+        "200":
+          description: Array of autograph sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AutographSession"
+
+  /api/festivals/{festivalSlug}/autographs:
+    get:
+      operationId: listFestivalAutographs
+      summary: List all autograph sessions of a festival, ordered by start time
+      parameters:
+        - $ref: "#/components/parameters/FestivalSlug"
+      responses:
+        "200":
+          description: Array of autograph sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AutographSession"
+
+  /api/festivals/{festivalSlug}/autographs/upnext:
+    get:
+      operationId: getFestivalAutographUpNext
+      summary: Get the next upcoming autograph session (globally, by current server time)
+      description: |
+        Returns the next upcoming autograph session based on the server's current time (Europe/Berlin).
+        Note: like `stages/upnext`, the current implementation ignores the `{festivalSlug}` parameter
+        and resolves the next session globally. Returns an empty array when none is upcoming.
+      parameters:
+        - $ref: "#/components/parameters/FestivalSlug"
+      responses:
+        "200":
+          description: Single-element array with the next session (empty when none upcoming)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AutographUpNext"
+
   /api/festivals/{festivalSlug}/{bandSlug}:
     get:
       operationId: getFestivalBand
@@ -158,6 +227,13 @@ components:
       description: Stage slug, e.g. `hauptbuhne`
       schema: { type: string }
       example: "hauptbuhne"
+    PointSlug:
+      name: pointSlug
+      in: path
+      required: true
+      description: Signing point slug, e.g. `signing-tent-a`
+      schema: { type: string }
+      example: "signing-tent-a"
 
   schemas:
     Festival:
@@ -233,6 +309,11 @@ components:
           type: string
           description: Stage name. Present only when the band has a time slot.
           example: "Hauptbühne"
+        autographs:
+          type: array
+          description: Autograph sessions of this band at this festival (empty when none).
+          items:
+            $ref: "#/components/schemas/BandAutograph"
 
     TimeSlot:
       type: object
@@ -258,6 +339,56 @@ components:
           example: "21:00:00 16.07.2026 "
         band: { type: string, example: "Amorphis" }
         stage: { type: string, example: "Hauptbühne" }
+
+    SigningPoint:
+      type: object
+      description: Autograph location, returned by `GET /api/festivals/{festivalSlug}/signingpoints`.
+      properties:
+        id: { type: integer, example: 1 }
+        name: { type: string, example: "Signing Tent A" }
+        slug: { type: string, example: "signing-tent-a" }
+        location: { type: string, nullable: true, example: "North entrance, next to Merch" }
+
+    AutographSession:
+      type: object
+      description: |
+        An autograph session, returned by `.../autographs` and
+        `.../signingpoints/{pointSlug}/autographs`.
+      properties:
+        startTime: { $ref: "#/components/schemas/PhpDateTime" }
+        endTime:
+          allOf: [{ $ref: "#/components/schemas/PhpDateTime" }]
+          nullable: true
+        band: { type: string, example: "Aereum" }
+        bandSlug: { type: string, example: "aereum" }
+        bandId: { type: integer, example: 1 }
+        signingPoint: { type: string, example: "Signing Tent A" }
+        signingPointSlug: { type: string, example: "signing-tent-a" }
+        location: { type: string, nullable: true, example: "North entrance, next to Merch" }
+
+    BandAutograph:
+      type: object
+      description: Autograph session embedded in `BandDetail.autographs` (band context is implicit).
+      properties:
+        startTime: { $ref: "#/components/schemas/PhpDateTime" }
+        endTime:
+          allOf: [{ $ref: "#/components/schemas/PhpDateTime" }]
+          nullable: true
+        signingPoint: { type: string, nullable: true, example: "Signing Tent A" }
+        signingPointSlug: { type: string, nullable: true, example: "signing-tent-a" }
+        location: { type: string, nullable: true, example: "North entrance, next to Merch" }
+
+    AutographUpNext:
+      type: object
+      description: Returned by `.../autographs/upnext`. `startTime` is a preformatted string.
+      properties:
+        startTime:
+          type: string
+          description: Formatted as `H:i:s d.m.Y ` (trailing space included).
+          example: "15:00:00 17.07.2026 "
+        band: { type: string, example: "Aereum" }
+        signingPoint: { type: string, example: "Signing Tent A" }
+        location: { type: string, nullable: true, example: "North entrance, next to Merch" }
 
     LocalizedText:
       type: object

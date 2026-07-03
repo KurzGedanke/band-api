@@ -35,10 +35,14 @@ class Festival
     #[ORM\OneToMany(targetEntity: Stage::class, mappedBy: 'festival')]
     private Collection $stages;
 
+    #[ORM\OneToMany(targetEntity: SigningPoint::class, mappedBy: 'festival')]
+    private Collection $signingPoints;
+
     public function __construct()
     {
         $this->bands = new ArrayCollection();
         $this->stages = new ArrayCollection();
+        $this->signingPoints = new ArrayCollection();
     }
 
     public function getId(): ?int
@@ -149,6 +153,36 @@ class Festival
             // set the owning side to null (unless already changed)
             if ($stage->getFestival() === $this) {
                 $stage->setFestival(null);
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, SigningPoint>
+     */
+    public function getSigningPoints(): Collection
+    {
+        return $this->signingPoints;
+    }
+
+    public function addSigningPoint(SigningPoint $signingPoint): static
+    {
+        if (!$this->signingPoints->contains($signingPoint)) {
+            $this->signingPoints->add($signingPoint);
+            $signingPoint->setFestival($this);
+        }
+
+        return $this;
+    }
+
+    public function removeSigningPoint(SigningPoint $signingPoint): static
+    {
+        if ($this->signingPoints->removeElement($signingPoint)) {
+            // set the owning side to null (unless already changed)
+            if ($signingPoint->getFestival() === $this) {
+                $signingPoint->setFestival(null);
             }
         }
 
