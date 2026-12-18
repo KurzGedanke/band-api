@@ -188,11 +188,13 @@ class FestivalApiController extends AbstractController
 
         $upNext = [];
 
-        $upNext[] = [
-            'startTime' => $timeSlot->getStartTime()->format('H:i:s d.m.Y '),
-            'band' => $timeSlot->getBand()->getName(),
-            'stage' => $timeSlot->getStage()->getName(),
-        ];
+        if ($timeSlot !== null) {
+            $upNext[] = [
+                'startTime' => $timeSlot->getStartTime()->format('H:i:s d.m.Y '),
+                'band' => $timeSlot->getBand()->getName(),
+                'stage' => $timeSlot->getStage()->getName(),
+            ];
+        }
 
         return JsonResponse::fromJsonString($serializer->serializeCircularReferenceJson($upNext));
     }

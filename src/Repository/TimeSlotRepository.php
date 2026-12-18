@@ -60,7 +60,7 @@ class TimeSlotRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    public function findNextTimeSlots(string $dateNow): TimeSlot
+    public function findNextTimeSlots(string $dateNow): ?TimeSlot
     {
         return $this->createQueryBuilder('t')
             ->andWhere('t.startTime > :dateNow')
