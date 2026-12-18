@@ -14,15 +14,15 @@ Manage festivals, stages, bands and time slots through an [EasyAdmin](https://sy
 
 | | |
 |---|---|
-| Framework | Symfony 7.4 |
-| Language | PHP ≥ 8.2 |
+| Framework | Symfony 8.2 |
+| Language | PHP ≥ 8.4 |
 | Database | SQLite (Doctrine ORM) |
-| Admin | EasyAdmin 4 |
+| Admin | EasyAdmin 5 |
 | API docs | NelmioApiDocBundle + Swagger UI |
 
 ## Requirements
 
-- PHP 8.2 or higher
+- PHP 8.4 or higher
 - [Composer](https://getcomposer.org/)
 - [Symfony CLI](https://symfony.com/download) (optional, for `symfony server:start`)
 

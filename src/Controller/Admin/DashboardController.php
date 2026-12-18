@@ -2,22 +2,15 @@
 
 namespace App\Controller\Admin;
 
-use App\Entity\AutographSession;
-use App\Entity\Band;
-use App\Entity\Festival;
-use App\Entity\SigningPoint;
-use App\Entity\Stage;
-use App\Entity\TimeSlot;
-use App\Entity\User;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminDashboard;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Dashboard;
 use EasyCorp\Bundle\EasyAdminBundle\Config\MenuItem;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractDashboardController;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
 
+#[AdminDashboard(routePath: '/admin', routeName: 'admin')]
 class DashboardController extends AbstractDashboardController
 {
-    #[Route('/admin', name: 'admin')]
     public function index(): Response
     {
         // Option 1. You can make your dashboard redirect to some common page of your backend
@@ -46,13 +39,12 @@ class DashboardController extends AbstractDashboardController
     public function configureMenuItems(): iterable
     {
         yield MenuItem::linkToDashboard('Dashboard', 'fa fa-home');
-        yield MenuItem::linkToCrud('Band', 'fa fa-microphone', Band::class);
-        yield MenuItem::linkToCrud('Festival', 'fa fa-calendar', Festival::class);
-        yield MenuItem::linkToCrud('Stage', 'fa fa-masks-theater', Stage::class);
-        yield MenuItem::linkToCrud('Time Slots', 'fa fa-timeline', TimeSlot::class);
-        yield MenuItem::linkToCrud('Signing Points', 'fa fa-location-dot', SigningPoint::class);
-        yield MenuItem::linkToCrud('Autograph Sessions', 'fa fa-pen-nib', AutographSession::class);
-        yield MenuItem::linkToCrud('Users', 'fa fa-user', User::class);
-        // yield MenuItem::linkToCrud('The Label', 'fas fa-list', EntityClass::class);
+        yield MenuItem::linkTo(BandCrudController::class, 'Band', 'fa fa-microphone');
+        yield MenuItem::linkTo(FestivalCrudController::class, 'Festival', 'fa fa-calendar');
+        yield MenuItem::linkTo(StageCrudController::class, 'Stage', 'fa fa-masks-theater');
+        yield MenuItem::linkTo(TimeSlotCrudController::class, 'Time Slots', 'fa fa-timeline');
+        yield MenuItem::linkTo(SigningPointCrudController::class, 'Signing Points', 'fa fa-location-dot');
+        yield MenuItem::linkTo(AutographSessionCrudController::class, 'Autograph Sessions', 'fa fa-pen-nib');
+        yield MenuItem::linkTo(UserCrudController::class, 'Users', 'fa fa-user');
     }
 }

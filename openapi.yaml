@@ -37,7 +37,12 @@ paths:
       operationId: listFestivalBands
       summary: List the bands playing a festival
       parameters:
-        - $ref: "#/components/parameters/FestivalSlug"
+        - name: festivalSlug
+          in: path
+          required: true
+          description: Festival slug, e.g. `dong-open-air-2026`
+          schema: { type: string }
+          example: "dong-open-air-2026"
       responses:
         "200":
           description: Array of bands
@@ -53,7 +58,12 @@ paths:
       operationId: listFestivalStages
       summary: List the stages of a festival
       parameters:
-        - $ref: "#/components/parameters/FestivalSlug"
+        - name: festivalSlug
+          in: path
+          required: true
+          description: Festival slug, e.g. `dong-open-air-2026`
+          schema: { type: string }
+          example: "dong-open-air-2026"
       responses:
         "200":
           description: Array of stages
@@ -69,8 +79,18 @@ paths:
       operationId: getFestivalStageInfo
       summary: Get a stage of a festival by slug
       parameters:
-        - $ref: "#/components/parameters/FestivalSlug"
-        - $ref: "#/components/parameters/StageSlug"
+        - name: festivalSlug
+          in: path
+          required: true
+          description: Festival slug, e.g. `dong-open-air-2026`
+          schema: { type: string }
+          example: "dong-open-air-2026"
+        - name: stageSlug
+          in: path
+          required: true
+          description: Stage slug, e.g. `hauptbuhne`
+          schema: { type: string }
+          example: "hauptbuhne"
       responses:
         "200":
           description: Array of matching stages (usually one)
@@ -86,8 +106,18 @@ paths:
       operationId: listStageTimeSlots
       summary: List the time slots of a stage, ordered by start time
       parameters:
-        - $ref: "#/components/parameters/FestivalSlug"
-        - $ref: "#/components/parameters/StageSlug"
+        - name: festivalSlug
+          in: path
+          required: true
+          description: Festival slug, e.g. `dong-open-air-2026`
+          schema: { type: string }
+          example: "dong-open-air-2026"
+        - name: stageSlug
+          in: path
+          required: true
+          description: Stage slug, e.g. `hauptbuhne`
+          schema: { type: string }
+          example: "hauptbuhne"
       responses:
         "200":
           description: Array of time slots
@@ -107,8 +137,18 @@ paths:
         Note: the current implementation ignores the `{festivalSlug}` and `{stageSlug}` parameters
         and resolves the next slot globally.
       parameters:
-        - $ref: "#/components/parameters/FestivalSlug"
-        - $ref: "#/components/parameters/StageSlug"
+        - name: festivalSlug
+          in: path
+          required: true
+          description: Festival slug, e.g. `dong-open-air-2026`
+          schema: { type: string }
+          example: "dong-open-air-2026"
+        - name: stageSlug
+          in: path
+          required: true
+          description: Stage slug, e.g. `hauptbuhne`
+          schema: { type: string }
+          example: "hauptbuhne"
       responses:
         "200":
           description: Single-element array with the next slot
@@ -124,7 +164,12 @@ paths:
       operationId: listFestivalSigningPoints
       summary: List the signing points (autograph locations) of a festival
       parameters:
-        - $ref: "#/components/parameters/FestivalSlug"
+        - name: festivalSlug
+          in: path
+          required: true
+          description: Festival slug, e.g. `dong-open-air-2026`
+          schema: { type: string }
+          example: "dong-open-air-2026"
       responses:
         "200":
           description: Array of signing points
@@ -140,8 +185,18 @@ paths:
       operationId: listSigningPointAutographs
       summary: List the autograph sessions at a signing point, ordered by start time
       parameters:
-        - $ref: "#/components/parameters/FestivalSlug"
-        - $ref: "#/components/parameters/PointSlug"
+        - name: festivalSlug
+          in: path
+          required: true
+          description: Festival slug, e.g. `dong-open-air-2026`
+          schema: { type: string }
+          example: "dong-open-air-2026"
+        - name: pointSlug
+          in: path
+          required: true
+          description: Signing point slug, e.g. `signing-tent-a`
+          schema: { type: string }
+          example: "signing-tent-a"
       responses:
         "200":
           description: Array of autograph sessions
@@ -157,7 +212,12 @@ paths:
       operationId: listFestivalAutographs
       summary: List all autograph sessions of a festival, ordered by start time
       parameters:
-        - $ref: "#/components/parameters/FestivalSlug"
+        - name: festivalSlug
+          in: path
+          required: true
+          description: Festival slug, e.g. `dong-open-air-2026`
+          schema: { type: string }
+          example: "dong-open-air-2026"
       responses:
         "200":
           description: Array of autograph sessions
@@ -177,7 +237,12 @@ paths:
         Note: like `stages/upnext`, the current implementation ignores the `{festivalSlug}` parameter
         and resolves the next session globally. Returns an empty array when none is upcoming.
       parameters:
-        - $ref: "#/components/parameters/FestivalSlug"
+        - name: festivalSlug
+          in: path
+          required: true
+          description: Festival slug, e.g. `dong-open-air-2026`
+          schema: { type: string }
+          example: "dong-open-air-2026"
       responses:
         "200":
           description: Single-element array with the next session (empty when none upcoming)
@@ -196,7 +261,12 @@ paths:
         Returns the band plus its start/end time and stage for the given festival.
         Catch-all route — declared with lower priority than the literal `/bands` and `/stages` routes.
       parameters:
-        - $ref: "#/components/parameters/FestivalSlug"
+        - name: festivalSlug
+          in: path
+          required: true
+          description: Festival slug, e.g. `dong-open-air-2026`
+          schema: { type: string }
+          example: "dong-open-air-2026"
         - name: bandSlug
           in: path
           required: true
@@ -212,29 +282,6 @@ paths:
                 $ref: "#/components/schemas/BandDetail"
 
 components:
-  parameters:
-    FestivalSlug:
-      name: festivalSlug
-      in: path
-      required: true
-      description: Festival slug, e.g. `dong-open-air-2026`
-      schema: { type: string }
-      example: "dong-open-air-2026"
-    StageSlug:
-      name: stageSlug
-      in: path
-      required: true
-      description: Stage slug, e.g. `hauptbuhne`
-      schema: { type: string }
-      example: "hauptbuhne"
-    PointSlug:
-      name: pointSlug
-      in: path
-      required: true
-      description: Signing point slug, e.g. `signing-tent-a`
-      schema: { type: string }
-      example: "signing-tent-a"
-
   schemas:
     Festival:
       type: object
