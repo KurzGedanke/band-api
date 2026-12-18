@@ -112,6 +112,7 @@ npx @redocly/cli lint openapi.yaml
 | Command | Description |
 |---------|-------------|
 | `app:create-admin <email> <password>` | Create or update an admin user |
+| `app:create-festival <name> <startDate> <endDate> [-b Band ...]` | Create/update a festival (idempotent by slug) and confirm bands for it without time slots |
 | `app:seed:dong-open-air [--no-images]` | Seed the Dong Open Air 2026 festival, stages, bands and time slots |
 | `app:seed:band-details [--overwrite]` | Fill genre, social links and descriptions for the Dong Open Air 2026 bands |
 | `app:backfill-slugs` | Generate slugs for existing festivals and stages (run once after adding the slug columns) |
