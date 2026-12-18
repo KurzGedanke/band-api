@@ -73,6 +73,56 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+    patch:
+      operationId: updateBand
+      summary: Update a band (admin only)
+      description: |
+        Updates the given fields of an existing band. The slug is the stable
+        identifier and cannot be changed. Only fields present in the body are
+        updated; `null` clears a field. Requires `ROLE_ADMIN`.
+      parameters:
+        - name: bandSlug
+          in: path
+          required: true
+          schema: { type: string }
+          example: "amorphis"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                genre: { type: string, nullable: true }
+                logo: { type: string, nullable: true }
+                image: { type: string, nullable: true }
+                instagram: { type: string, nullable: true }
+                spotify: { type: string, nullable: true }
+                appleMusic: { type: string, nullable: true }
+                bandcamp: { type: string, nullable: true }
+                descriptionDe: { type: string, nullable: true }
+                descriptionEn: { type: string, nullable: true }
+      responses:
+        "200":
+          description: Band updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BandWriteResponse"
+        "404":
+          description: Band not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/festivals:
     get:
       operationId: listFestivals
@@ -283,6 +333,57 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: Validation error (missing/invalid fields)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    patch:
+      operationId: updateStageTimeSlot
+      summary: Update a time slot's start/end time (admin only)
+      description: |
+        Updates startTime and/or endTime of an existing time slot on the given
+        stage. `endTime: null` clears the end time. Requires `ROLE_ADMIN`.
+      parameters:
+        - name: festivalSlug
+          in: path
+          required: true
+          schema: { type: string }
+          example: "dong-open-air-2026"
+        - name: stageSlug
+          in: path
+          required: true
+          schema: { type: string }
+          example: "hauptbuhne"
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+          example: 42
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                startTime: { type: string, example: "2026-07-17T20:15:00+02:00" }
+                endTime: { type: string, nullable: true, example: "2026-07-17T21:15:00+02:00" }
+      responses:
+        "200":
+          description: Time slot updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeSlotWriteResponse"
+        "404":
+          description: Festival, stage or time slot not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation error
           content:
             application/json:
               schema:

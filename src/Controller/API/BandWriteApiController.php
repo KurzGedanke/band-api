@@ -209,6 +209,121 @@ class BandWriteApiController extends AbstractController
         return new JsonResponse(['created' => true, 'timeslot' => $this->timeSlotToArray($timeSlot)], Response::HTTP_CREATED);
     }
 
+    /**
+     * Update an existing band. The slug is the stable identifier and is not
+     * editable. Only the fields present in the JSON body are changed.
+     */
+    #[Route('/api/bands/{bandSlug}', name: 'api-band-update', methods: ['PATCH', 'PUT'])]
+    public function updateBand(string $bandSlug, Request $request, BandRepository $bandRepository, EntityManagerInterface $em): JsonResponse
+    {
+        $band = $bandRepository->findOneBy(['slug' => $bandSlug]);
+        if ($band === null) {
+            return $this->error(sprintf('Band "%s" not found.', $bandSlug), Response::HTTP_NOT_FOUND);
+        }
+
+        $data = $this->jsonBody($request);
+        if ($data instanceof JsonResponse) {
+            return $data;
+        }
+
+        $fields = ['name', 'genre', 'logo', 'image', 'instagram', 'spotify', 'appleMusic', 'bandcamp', 'descriptionDe', 'descriptionEn'];
+        $touched = false;
+        foreach ($fields as $field) {
+            if (!\array_key_exists($field, $data)) {
+                continue;
+            }
+            $value = $data[$field];
+            if ($value !== null && !\is_string($value)) {
+                return $this->error(sprintf('Field "%s" must be a string or null.', $field), Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+            $setter = 'set' . ucfirst($field);
+            $band->{$setter}($value === null ? null : (string) $value);
+            $touched = true;
+        }
+
+        if (!$touched) {
+            return $this->error('No updatable fields given. Allowed: ' . implode(', ', $fields), Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $em->flush();
+
+        return new JsonResponse(['updated' => true, 'band' => $this->bandToArray($band)], Response::HTTP_OK);
+    }
+
+    /**
+     * Update the start/end time of an existing time slot (e.g. when the
+     * running order changes). The slot must belong to the given stage/festival.
+     */
+    #[Route('/api/festivals/{festivalSlug}/stages/{stageSlug}/timeslots/{id}', name: 'api-timeslot-update', methods: ['PATCH', 'PUT'])]
+    public function updateTimeSlot(
+        string $festivalSlug,
+        string $stageSlug,
+        int $id,
+        Request $request,
+        FestivalRepository $festivalRepository,
+        StageRepository $stageRepository,
+        TimeSlotRepository $timeSlotRepository,
+        EntityManagerInterface $em,
+    ): JsonResponse {
+        $festival = $festivalRepository->findOneBy(['slug' => $festivalSlug]);
+        if ($festival === null) {
+            return $this->error(sprintf('Festival "%s" not found.', $festivalSlug), Response::HTTP_NOT_FOUND);
+        }
+        $stage = $stageRepository->findOneBy(['slug' => $stageSlug, 'festival' => $festival]);
+        if ($stage === null) {
+            return $this->error(sprintf('Stage "%s" not found for festival "%s".', $stageSlug, $festivalSlug), Response::HTTP_NOT_FOUND);
+        }
+
+        $timeSlot = $timeSlotRepository->find($id);
+        if ($timeSlot === null || $timeSlot->getStage()?->getId() !== $stage->getId()) {
+            return $this->error(sprintf('Time slot #%d not found on stage "%s" of festival "%s".', $id, $stageSlug, $festivalSlug), Response::HTTP_NOT_FOUND);
+        }
+
+        $data = $this->jsonBody($request);
+        if ($data instanceof JsonResponse) {
+            return $data;
+        }
+
+        $touched = false;
+        if (\array_key_exists('startTime', $data)) {
+            if (!\is_string($data['startTime']) || trim($data['startTime']) === '') {
+                return $this->error('Field "startTime" must be an ISO 8601 string.', Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+            $startTime = $this->parseDateTime($data['startTime']);
+            if ($startTime === null) {
+                return $this->error(sprintf('Field "startTime" is not a valid date/time: "%s".', $data['startTime']), Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+            $timeSlot->setStartTime($startTime);
+            $touched = true;
+        }
+        if (\array_key_exists('endTime', $data)) {
+            if ($data['endTime'] === null) {
+                $timeSlot->setEndTime(null);
+                $touched = true;
+            } elseif (\is_string($data['endTime']) && trim($data['endTime']) !== '') {
+                $endTime = $this->parseDateTime($data['endTime']);
+                if ($endTime === null) {
+                    return $this->error(sprintf('Field "endTime" is not a valid date/time: "%s".', $data['endTime']), Response::HTTP_UNPROCESSABLE_ENTITY);
+                }
+                $timeSlot->setEndTime($endTime);
+                $touched = true;
+            } else {
+                return $this->error('Field "endTime" must be an ISO 8601 string or null.', Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+        }
+
+        if (!$touched) {
+            return $this->error('No updatable fields given. Allowed: startTime, endTime', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        if ($timeSlot->getEndTime() !== null && $timeSlot->getEndTime() <= $timeSlot->getStartTime()) {
+            return $this->error('Field "endTime" must be after "startTime".', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $em->flush();
+
+        return new JsonResponse(['updated' => true, 'timeslot' => $this->timeSlotToArray($timeSlot)], Response::HTTP_OK);
+    }
+
     private function jsonBody(Request $request): array|JsonResponse
     {
         $data = json_decode($request->getContent(), true);
