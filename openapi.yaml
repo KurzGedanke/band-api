@@ -108,6 +108,55 @@ paths:
                 items:
                   $ref: "#/components/schemas/Band"
 
+    post:
+      operationId: linkBandToFestival
+      summary: Confirm a band for a festival without stage/time (admin only)
+      description: |
+        Links an existing band to the festival so it shows up in
+        `GET /api/festivals/{festivalSlug}/bands` even when no time slot
+        (stage + running order) exists yet. Idempotent: an already-linked band
+        is returned with `"created": false` (HTTP 200). Requires `ROLE_ADMIN`.
+      parameters:
+        - name: festivalSlug
+          in: path
+          required: true
+          schema: { type: string }
+          example: "dong-open-air-2026"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bandSlug]
+              properties:
+                bandSlug: { type: string, example: "amorphis", description: "Existing band; create it first via POST /api/bands" }
+      responses:
+        "201":
+          description: 'Band linked to the festival ("created": true)'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FestivalBandLinkResponse"
+        "200":
+          description: 'Band was already linked ("created": false)'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FestivalBandLinkResponse"
+        "404":
+          description: Festival or band not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation error (missing bandSlug)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/festivals/{festivalSlug}/stages:
     get:
       operationId: listFestivalStages
@@ -417,6 +466,14 @@ components:
                 de: { type: string, nullable: true }
                 en: { type: string, nullable: true }
 
+    FestivalBandLinkResponse:
+      type: object
+      properties:
+        created: { type: boolean, example: true }
+        festivalSlug: { type: string, example: "dong-open-air-2026" }
+        band:
+          $ref: "#/components/schemas/BandWriteResponse/properties/band"
+
     TimeSlotWriteResponse:
       type: object
       properties:
@@ -503,13 +560,15 @@ components:
               description: Localized band description (German default + English).
         startTime:
           allOf: [{ $ref: "#/components/schemas/PhpDateTime" }]
-          description: Present only when the band has a time slot at this festival.
+          nullable: true
+          description: null while the band has no time slot at this festival yet (confirmed band without running order).
         endTime:
           allOf: [{ $ref: "#/components/schemas/PhpDateTime" }]
           nullable: true
         stage:
           type: string
-          description: Stage name. Present only when the band has a time slot.
+          nullable: true
+          description: Stage name; null while the band has no time slot at this festival yet.
           example: "Hauptbühne"
         autographs:
           type: array

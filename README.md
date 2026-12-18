@@ -69,6 +69,7 @@ returned by the list endpoints.
 |--------|------|-------------|
 | `GET` | `/api/festivals` | List all festivals |
 | `POST` | `/api/bands` | Create a band (admin; idempotent by slug/name) |
+| `POST` | `/api/festivals/{festivalSlug}/bands` | Confirm a band for a festival without stage/time (admin; idempotent) |
 | `POST` | `/api/festivals/{festivalSlug}/stages/{stageSlug}/timeslots` | Assign a band to a stage/festival (admin; idempotent) |
 | `GET` | `/api/festivals/{festivalSlug}/bands` | Bands playing a festival |
 | `GET` | `/api/festivals/{festivalSlug}/{bandSlug}` | A band's detail + its slot at the festival |

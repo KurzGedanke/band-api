@@ -91,7 +91,49 @@ class BandWriteApiController extends AbstractController
         return new JsonResponse(['created' => true, 'band' => $this->bandToArray($band)], Response::HTTP_CREATED);
     }
 
-    #[Route('/api/festivals/{festivalSlug}/stages/{stageSlug}/timeslots', name: 'api-timeslot-create', methods: ['POST'])]
+    /**
+     * Link an existing band to a festival without a stage/time (confirmed band,
+     * running order may follow later). Idempotent: an already-linked band is
+     * returned with "created": false (HTTP 200).
+     */
+    #[Route('/api/festivals/{festivalSlug}/bands', name: 'api-festival-band-link', methods: ['POST'], priority: 1)]
+    public function linkBandToFestival(
+        string $festivalSlug,
+        Request $request,
+        FestivalRepository $festivalRepository,
+        BandRepository $bandRepository,
+        EntityManagerInterface $em,
+    ): JsonResponse {
+        $festival = $festivalRepository->findOneBy(['slug' => $festivalSlug]);
+        if ($festival === null) {
+            return $this->error(sprintf('Festival "%s" not found.', $festivalSlug), Response::HTTP_NOT_FOUND);
+        }
+
+        $data = $this->jsonBody($request);
+        if ($data instanceof JsonResponse) {
+            return $data;
+        }
+
+        $bandSlug = trim((string) ($data['bandSlug'] ?? ''));
+        if ($bandSlug === '') {
+            return $this->error('Field "bandSlug" is required.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        $band = $bandRepository->findOneBy(['slug' => $bandSlug]);
+        if ($band === null) {
+            return $this->error(sprintf('Band "%s" not found — create it first via POST /api/bands.', $bandSlug), Response::HTTP_NOT_FOUND);
+        }
+
+        if ($festival->getBands()->contains($band)) {
+            return new JsonResponse(['created' => false, 'festivalSlug' => $festivalSlug, 'band' => $this->bandToArray($band)], Response::HTTP_OK);
+        }
+
+        $festival->addBand($band);
+        $em->flush();
+
+        return new JsonResponse(['created' => true, 'festivalSlug' => $festivalSlug, 'band' => $this->bandToArray($band)], Response::HTTP_CREATED);
+    }
+
+    #[Route('/api/festivals/{festivalSlug}/stages/{stageSlug}/timeslots', name: 'api-timeslot-create', methods: ['POST'], priority: 1)]
     public function createTimeSlot(
         string $festivalSlug,
         string $stageSlug,

@@ -13,6 +13,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class FestivalApiController extends AbstractController
 {
@@ -33,11 +34,14 @@ class FestivalApiController extends AbstractController
         return new JsonResponse($festivals);
     }
 
-    #[Route('/api/festivals/{festivalSlug}/{bandSlug}', name: 'festival-band')]
+    #[Route('/api/festivals/{festivalSlug}/{bandSlug}', name: 'festival-band', methods: ['GET'])]
     public function listFestivalBand(BandRepository $bandRepository, string $bandSlug, string $festivalSlug, Request $request): JsonResponse
     {
         $serializer = new SerializerService();
         $festivalBand = $bandRepository->findOneBy(['slug' => $bandSlug]);
+        if ($festivalBand === null) {
+            return new JsonResponse(['error' => sprintf('Band "%s" not found.', $bandSlug)], Response::HTTP_NOT_FOUND);
+        }
         $fesivalBandTimeSlot = $festivalBand->getTimeSlots() ?? [];
 
         $bandArray['band'] = [
@@ -56,16 +60,19 @@ class FestivalApiController extends AbstractController
           ],
         ];
 
-        if(isset($fesivalBandTimeSlot)){
-          foreach($fesivalBandTimeSlot as $timeslot) {
-            if($timeslot->getFestival()->getSlug() === $festivalSlug)
-              $bandTimeSlot = $timeslot;
-          };
-
-          $bandArray['startTime'] = $bandTimeSlot->getStartTime();
-          $bandArray['endTime'] = $bandTimeSlot->getEndTime();
-          $bandArray['stage'] = $bandTimeSlot->getStage()->getName();
+        // The band may be confirmed for the festival without a stage/time yet
+        // (no time slot) — in that case startTime/endTime/stage are null.
+        $bandTimeSlot = null;
+        foreach ($fesivalBandTimeSlot as $timeslot) {
+          if ($timeslot->getFestival()?->getSlug() === $festivalSlug) {
+            $bandTimeSlot = $timeslot;
+            break;
+          }
         }
+
+        $bandArray['startTime'] = $bandTimeSlot?->getStartTime();
+        $bandArray['endTime'] = $bandTimeSlot?->getEndTime();
+        $bandArray['stage'] = $bandTimeSlot?->getStage()?->getName();
 
         $bandArray['autographs'] = [];
         foreach ($festivalBand->getAutographSessions() as $session) {
@@ -84,7 +91,7 @@ class FestivalApiController extends AbstractController
         return JsonResponse::fromJsonString($serializer->serializeCircularReferenceJson($bandArray));
     }
 
-    #[Route('/api/festivals/{festivalSlug}/bands', name: 'festival-bands', priority: 1)]
+    #[Route('/api/festivals/{festivalSlug}/bands', name: 'festival-bands', methods: ['GET'], priority: 1)]
     public function listFestivalBands(FestivalRepository $festivalRepository, string $festivalSlug, Request $request): JsonResponse
     {
         $serializer = new SerializerService();
@@ -149,7 +156,7 @@ class FestivalApiController extends AbstractController
         return new JsonResponse($stages);
     }
 
-    #[Route('/api/festivals/{festivalSlug}/stages/{stageSlug}/timeslots', name: 'festival-stages-timeslots')]
+    #[Route('/api/festivals/{festivalSlug}/stages/{stageSlug}/timeslots', name: 'festival-stages-timeslots', methods: ['GET'])]
     public function listFestivalStagesTimeSlots(FestivalRepository $festivalRepository, StageRepository $stageRepository, TimeSlotRepository $timeSlotRepository, string $festivalSlug, string $stageSlug): JsonResponse
     {
         $serializer = new SerializerService();
