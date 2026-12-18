@@ -3,7 +3,8 @@ info:
   title: Band API
   version: "1.0.0"
   description: |
-    Read-only JSON API for festival line-ups, stages, bands, time slots and autograph hours.
+    JSON API for festival line-ups, stages, bands, time slots and autograph hours.
+    Read endpoints are public; the write endpoints (`POST /api/bands`, `POST .../timeslots`) require an authenticated admin session (`ROLE_ADMIN`).
 
     Notes / quirks reflected by the current implementation:
     - `{festivalSlug}` is the festival **slug** (e.g. `dong-open-air-2026`); `{stageSlug}` is the stage **slug** (e.g. `hauptbuhne`); `{bandSlug}` is the band **slug** (e.g. `subway-to-sally`). Slugs are auto-generated from the name (lower-case ASCII) and returned by the list endpoints.
@@ -18,6 +19,60 @@ servers:
     description: Symfony local dev server
 
 paths:
+  /api/bands:
+    post:
+      operationId: createBand
+      summary: Create a band (admin only, idempotent)
+      description: |
+        Creates a band. If a band with the same slug (or the same name,
+        case-insensitive) already exists, the existing entry is returned with
+        `"created": false` (HTTP 200) instead of creating a duplicate.
+        The slug is auto-generated from the name when omitted. Requires `ROLE_ADMIN`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: "Amorphis" }
+                slug: { type: string, example: "amorphis", description: "Optional; auto-generated from name when omitted" }
+                genre: { type: string, example: "Melodic Death Metal" }
+                logo: { type: string }
+                image: { type: string }
+                instagram: { type: string }
+                spotify: { type: string }
+                appleMusic: { type: string }
+                bandcamp: { type: string }
+                descriptionDe: { type: string }
+                descriptionEn: { type: string }
+      responses:
+        "201":
+          description: 'Band created ("created": true)'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BandWriteResponse"
+        "200":
+          description: 'Band already existed ("created": false)'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BandWriteResponse"
+        "400":
+          description: Body is not a JSON object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation error (missing name)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/festivals:
     get:
       operationId: listFestivals
@@ -127,6 +182,62 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TimeSlot"
+
+    post:
+      operationId: createStageTimeSlot
+      summary: Assign a band to this stage (admin only)
+      description: |
+        Creates a time slot for an existing band on this stage and links the band to
+        the festival (so it appears in `GET /api/festivals/{festivalSlug}/bands`).
+        Idempotent: if a slot with the same band + stage + startTime already exists,
+        it is returned with `"created": false` (HTTP 200). Requires `ROLE_ADMIN`.
+      parameters:
+        - name: festivalSlug
+          in: path
+          required: true
+          schema: { type: string }
+          example: "dong-open-air-2026"
+        - name: stageSlug
+          in: path
+          required: true
+          schema: { type: string }
+          example: "hauptbuhne"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bandSlug, startTime]
+              properties:
+                bandSlug: { type: string, example: "amorphis", description: "Existing band; create it first via POST /api/bands" }
+                startTime: { type: string, example: "2026-07-17T20:00:00+02:00", description: "ISO 8601; values without offset are interpreted as Europe/Berlin" }
+                endTime: { type: string, example: "2026-07-17T21:00:00+02:00", description: "Optional; must be after startTime" }
+      responses:
+        "201":
+          description: 'Time slot created ("created": true)'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeSlotWriteResponse"
+        "200":
+          description: 'Identical slot already existed ("created": false)'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeSlotWriteResponse"
+        "404":
+          description: Festival, stage or band not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation error (missing/invalid fields)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/festivals/{festivalSlug}/stages/{stageSlug}/upnext:
     get:
@@ -283,6 +394,50 @@ paths:
 
 components:
   schemas:
+    BandWriteResponse:
+      type: object
+      properties:
+        created: { type: boolean, example: true }
+        band:
+          type: object
+          properties:
+            id: { type: integer, example: 8 }
+            name: { type: string, example: "Amorphis" }
+            slug: { type: string, example: "amorphis" }
+            genre: { type: string, nullable: true }
+            logo: { type: string, nullable: true }
+            image: { type: string, nullable: true }
+            instagram: { type: string, nullable: true }
+            spotify: { type: string, nullable: true }
+            appleMusic: { type: string, nullable: true }
+            bandcamp: { type: string, nullable: true }
+            description:
+              type: object
+              properties:
+                de: { type: string, nullable: true }
+                en: { type: string, nullable: true }
+
+    TimeSlotWriteResponse:
+      type: object
+      properties:
+        created: { type: boolean, example: true }
+        timeslot:
+          type: object
+          properties:
+            id: { type: integer, example: 42 }
+            startTime: { type: string, format: date-time, example: "2026-07-17T20:00:00+02:00" }
+            endTime: { type: string, format: date-time, nullable: true }
+            band: { type: string, example: "Amorphis" }
+            bandSlug: { type: string, example: "amorphis" }
+            stage: { type: string, example: "Hauptbühne" }
+            stageSlug: { type: string, example: "hauptbuhne" }
+            festivalSlug: { type: string, example: "dong-open-air-2026" }
+
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: "Band \"nope\" not found — create it first via POST /api/bands." }
+
     Festival:
       type: object
       description: Returned by `GET /api/festivals`.

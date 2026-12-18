@@ -58,7 +58,9 @@ The app is now available at **http://localhost:8000**:
 
 ## API reference
 
-All endpoints are read-only (`GET`) and return JSON. `{festivalSlug}` is the festival **slug**
+Read endpoints (`GET`) are public and return JSON. The write endpoints (`POST`) require an
+authenticated admin session (`ROLE_ADMIN`, log in at `/` first) and are idempotent — if the entry
+already exists it is returned with `"created": false` (HTTP 200). `{festivalSlug}` is the festival **slug**
 (e.g. `dong-open-air-2026`), `{bandSlug}` is a band slug, and `{stageSlug}` is a stage slug.
 Slugs are auto-generated from the name (lower-case ASCII, e.g. `Hauptbühne` → `hauptbuhne`) and
 returned by the list endpoints.
@@ -66,6 +68,8 @@ returned by the list endpoints.
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/festivals` | List all festivals |
+| `POST` | `/api/bands` | Create a band (admin; idempotent by slug/name) |
+| `POST` | `/api/festivals/{festivalSlug}/stages/{stageSlug}/timeslots` | Assign a band to a stage/festival (admin; idempotent) |
 | `GET` | `/api/festivals/{festivalSlug}/bands` | Bands playing a festival |
 | `GET` | `/api/festivals/{festivalSlug}/{bandSlug}` | A band's detail + its slot at the festival |
 | `GET` | `/api/festivals/{festivalSlug}/stages` | Stages of a festival |
@@ -77,6 +81,20 @@ returned by the list endpoints.
 
 ```sh
 curl "http://localhost:8000/api/festivals/dong-open-air-2026/bands"
+```
+
+**Write API (admin session cookie required, e.g. via `curl -b cookies.txt`):**
+
+```sh
+# create a band (repeat calls return the existing band with "created": false)
+curl -b cookies.txt -X POST "http://localhost:8000/api/bands" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Amorphis", "genre": "Melodic Death Metal"}'
+
+# assign the band to a stage of a festival (creates the time slot)
+curl -b cookies.txt -X POST "http://localhost:8000/api/festivals/dong-open-air-2026/stages/hauptbuhne/timeslots" \
+  -H "Content-Type: application/json" \
+  -d '{"bandSlug": "amorphis", "startTime": "2026-07-17T20:00:00+02:00", "endTime": "2026-07-17T21:00:00+02:00"}'
 ```
 
 ### Interactive docs
